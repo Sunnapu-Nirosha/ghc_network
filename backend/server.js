@@ -168,6 +168,20 @@ const ensureAdminUser = async () => {
   }
 };
 
+app.get("/api/health", (req, res) => {
+  res.json({
+    status: "ok",
+    mongoConnected,
+    databaseName: mongoose.connection?.name || null,
+    vercel: !!process.env.VERCEL,
+    envLoaded: {
+      mongoUri: !!process.env.MONGO_URI,
+      geminiKey: !!process.env.GEMINI_KEY,
+      jwtSecret: !!process.env.JWT_SECRET,
+    }
+  });
+});
+
 // 1. Registration Route
 app.post("/api/register", authLimiter, async (req, res) => {
   const {
