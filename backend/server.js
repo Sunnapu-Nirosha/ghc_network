@@ -99,7 +99,9 @@ const validateProblemDescription = (description) => {
 };
 
 let mongoConnected = false;
-const localUserFile = path.join(__dirname, "users.json");
+const localUserFile = process.env.VERCEL
+  ? path.join("/tmp", "users.json")
+  : path.join(__dirname, "users.json");
 
 const ensureLocalUserFile = () => {
   if (!fs.existsSync(localUserFile)) {
