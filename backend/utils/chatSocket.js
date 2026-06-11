@@ -21,7 +21,20 @@ const broadcastToProject = (projectId, payload) => {
 };
 
 const initChatSocket = (server) => {
-  const wss = new WebSocketServer({ server, path: "/ws" });
+  const wss = new WebSocketServer({ noServer: true });
+
+  server.on("upgrade", (request, socket, head) => {
+    const url = new URL(request.url, "http://localhost");
+    const pathname = url.pathname;
+
+    if (pathname === "/ws" || pathname === "/api/ws") {
+      wss.handleUpgrade(request, socket, head, (ws) => {
+        wss.emit("connection", ws, request);
+      });
+    } else {
+      socket.destroy();
+    }
+  });
 
   wss.on("connection", (ws, req) => {
     const url = new URL(req.url, "http://localhost");

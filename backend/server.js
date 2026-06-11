@@ -54,6 +54,18 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+// Normalize request URLs for Vercel multi-service routing (experimentalServices)
+app.use((req, res, next) => {
+  if (req.url.startsWith("/api/api/")) {
+    req.url = req.url.replace("/api/api/", "/api/");
+  } else if (!req.url.startsWith("/api/") && req.url !== "/health") {
+    // Prepends /api if Vercel stripped it, matching local routing expectations
+    req.url = "/api" + req.url;
+  }
+  next();
+});
+
+
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 30,
