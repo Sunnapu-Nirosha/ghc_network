@@ -99,6 +99,7 @@ const validateProblemDescription = (description) => {
 };
 
 let mongoConnected = false;
+let mongoError = null;
 const localUserFile = process.env.VERCEL
   ? path.join("/tmp", "users.json")
   : path.join(__dirname, "users.json");
@@ -146,7 +147,8 @@ mongoose
   })
   .catch((err) => {
     mongoConnected = false;
-    console.error("❌ MongoDB Connection Error:", err.message || err);
+    mongoError = err.message || String(err);
+    console.error("❌ MongoDB Connection Error:", mongoError);
     console.warn("Using local fallback storage for authentication only.");
   });
 
@@ -172,6 +174,7 @@ const healthHandler = (req, res) => {
   res.json({
     status: "ok",
     mongoConnected,
+    mongoError,
     databaseName: mongoose.connection?.name || null,
     vercel: !!process.env.VERCEL,
     envLoaded: {
