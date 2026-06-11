@@ -1,0 +1,33 @@
+/* @import "tailwindcss";
+
+@theme {
+  --font-sans: 'Inter', system-ui, sans-serif;
+}
+
+body {
+  background-color: #020617;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Custom glow animation for the search bar */
+/* @keyframes pulse-glow {
+  0%, 100% { opacity: 0.2; }
+  50% { opacity: 0.5; }
+}
+
+.glow-effect {
+  animation: pulse-glow 3s infinite;
+}  */
+
+@import "tailwindcss";
+
+body {
+  background-color: #020617;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Custom radial gradient for that neural feel */
+.bg-neural {
+  background: radial-gradient(circle at center, #0f172a 0%, #020617 100%);
+}

@@ -1,0 +1,13 @@
+node_modules/
+dist/
+build/
+.env
+.env.local
+*.env
+!*.env.example
+touch.env
+users.json
+.DS_Store
+*.log
+.vscode/
+!.vscode/extensions.json
