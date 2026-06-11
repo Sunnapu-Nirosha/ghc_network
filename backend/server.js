@@ -168,7 +168,7 @@ const ensureAdminUser = async () => {
   }
 };
 
-app.get("/api/health", (req, res) => {
+const healthHandler = (req, res) => {
   res.json({
     status: "ok",
     mongoConnected,
@@ -180,7 +180,9 @@ app.get("/api/health", (req, res) => {
       jwtSecret: !!process.env.JWT_SECRET,
     }
   });
-});
+};
+app.get("/api/health", healthHandler);
+app.get("/health", healthHandler);
 
 // 1. Registration Route
 app.post("/api/register", authLimiter, async (req, res) => {
