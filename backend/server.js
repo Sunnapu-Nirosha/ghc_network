@@ -84,6 +84,43 @@ const apiLimiter = rateLimit({
 
 app.use("/api/", apiLimiter);
 
+const ensureConnection = async () => {
+  if (mongoose.connection.readyState === 1) {
+    return true;
+  }
+  if (mongoose.connection.readyState === 2) {
+    try {
+      await Promise.race([
+        new Promise((resolve) => mongoose.connection.once("connected", resolve)),
+        new Promise((resolve, reject) => setTimeout(() => reject(new Error("Timeout waiting for connection")), 4000))
+      ]);
+      return mongoose.connection.readyState === 1;
+    } catch (e) {
+      return false;
+    }
+  }
+  if (mongoose.connection.readyState === 0 || mongoose.connection.readyState === 3) {
+    try {
+      await mongoose.connect(process.env.MONGO_URI, {
+        serverSelectionTimeoutMS: 4000,
+      });
+      return mongoose.connection.readyState === 1;
+    } catch (e) {
+      return false;
+    }
+  }
+  return false;
+};
+
+const connectDbMiddleware = async (req, res, next) => {
+  if (process.env.MONGO_URI) {
+    mongoConnected = await ensureConnection();
+  }
+  next();
+};
+
+app.use("/api/", connectDbMiddleware);
+
 // Input validation middleware
 const validateEmail = (email) => {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -135,22 +172,35 @@ const saveLocalUser = (userData) => {
   writeLocalUsers(users);
 };
 
-mongoose
-  .connect(process.env.MONGO_URI, {
-    serverSelectionTimeoutMS: 5000,
-    socketTimeoutMS: 45000,
-  })
-  .then(async () => {
-    mongoConnected = true;
-    console.log("✅ GHC Memory Connected (MongoDB)");
-    await ensureAdminUser();
-  })
-  .catch((err) => {
-    mongoConnected = false;
-    mongoError = err.message || String(err);
-    console.error("❌ MongoDB Connection Error:", mongoError);
-    console.warn("Using local fallback storage for authentication only.");
-  });
+mongoose.connection.on("connected", async () => {
+  mongoConnected = true;
+  mongoError = null;
+  console.log("✅ GHC Memory Connected (MongoDB)");
+  await ensureAdminUser();
+});
+
+mongoose.connection.on("error", (err) => {
+  mongoConnected = false;
+  mongoError = err.message || String(err);
+  console.error("❌ MongoDB Connection Error:", mongoError);
+});
+
+mongoose.connection.on("disconnected", () => {
+  mongoConnected = false;
+});
+
+if (process.env.MONGO_URI) {
+  mongoose
+    .connect(process.env.MONGO_URI, {
+      serverSelectionTimeoutMS: 5000,
+      socketTimeoutMS: 45000,
+    })
+    .catch((err) => {
+      mongoConnected = false;
+      mongoError = err.message || String(err);
+      console.error("❌ MongoDB Initial Connection Error:", mongoError);
+    });
+}
 
 const ensureAdminUser = async () => {
   const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
@@ -170,11 +220,26 @@ const ensureAdminUser = async () => {
   }
 };
 
-const healthHandler = (req, res) => {
+const healthHandler = async (req, res) => {
+  let activeState = mongoose.connection.readyState;
+  let connectionError = null;
+  
+  if (activeState === 0) {
+    try {
+      await mongoose.connect(process.env.MONGO_URI, {
+        serverSelectionTimeoutMS: 4000,
+      });
+      activeState = mongoose.connection.readyState;
+    } catch (e) {
+      connectionError = e.message || String(e);
+    }
+  }
+
   res.json({
     status: "ok",
-    mongoConnected,
-    mongoError,
+    readyState: activeState,
+    mongoConnected: activeState === 1,
+    mongoError: mongoError || connectionError,
     databaseName: mongoose.connection?.name || null,
     vercel: !!process.env.VERCEL,
     envLoaded: {
