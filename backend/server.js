@@ -2,6 +2,7 @@ const path = require("path");
 const fs = require("fs");
 const http = require("http");
 const { randomUUID } = require("crypto");
+require("dotenv").config({ path: path.join(__dirname, ".env") });
 require("dotenv").config({ path: path.join(__dirname, "touch.env") });
 const express = require("express");
 const mongoose = require("mongoose");
@@ -43,10 +44,7 @@ const Message = require("./models/Message");
 const ScaleApplication = require("./models/ScaleApplication");
 const { getEmbedding } = require("./utils/ai_logic");
 const { GENERATION_MODEL } = require("./utils/chat_logic");
-const {
-  initChatSocket,
-  broadcastToProject,
-} = require("./utils/chatSocket");
+const { initChatSocket, broadcastToProject } = require("./utils/chatSocket");
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_KEY);
 const app = express();
@@ -64,7 +62,6 @@ app.use((req, res, next) => {
   }
   next();
 });
-
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -91,15 +88,25 @@ const ensureConnection = async () => {
   if (mongoose.connection.readyState === 2) {
     try {
       await Promise.race([
-        new Promise((resolve) => mongoose.connection.once("connected", resolve)),
-        new Promise((resolve, reject) => setTimeout(() => reject(new Error("Timeout waiting for connection")), 4000))
+        new Promise((resolve) =>
+          mongoose.connection.once("connected", resolve),
+        ),
+        new Promise((resolve, reject) =>
+          setTimeout(
+            () => reject(new Error("Timeout waiting for connection")),
+            4000,
+          ),
+        ),
       ]);
       return mongoose.connection.readyState === 1;
     } catch (e) {
       return false;
     }
   }
-  if (mongoose.connection.readyState === 0 || mongoose.connection.readyState === 3) {
+  if (
+    mongoose.connection.readyState === 0 ||
+    mongoose.connection.readyState === 3
+  ) {
     try {
       await mongoose.connect(process.env.MONGO_URI, {
         serverSelectionTimeoutMS: 4000,
@@ -223,7 +230,7 @@ const ensureAdminUser = async () => {
 const healthHandler = async (req, res) => {
   let activeState = mongoose.connection.readyState;
   let connectionError = null;
-  
+
   if (activeState === 0) {
     try {
       await mongoose.connect(process.env.MONGO_URI, {
@@ -246,7 +253,7 @@ const healthHandler = async (req, res) => {
       mongoUri: !!process.env.MONGO_URI,
       geminiKey: !!process.env.GEMINI_KEY,
       jwtSecret: !!process.env.JWT_SECRET,
-    }
+    },
   });
 };
 app.get("/api/health", healthHandler);
@@ -1501,6 +1508,11 @@ app.post("/api/projects/:projectId/complete", verifyToken, async (req, res) => {
 });
 
 const PORT = process.env.PORT || 5000;
-const server = http.createServer(app);
-initChatSocket(server);
-server.listen(PORT, () => console.log(`🚀 GHC Brain on port ${PORT}`));
+
+if (require.main === module) {
+  const server = http.createServer(app);
+  initChatSocket(server);
+  server.listen(PORT, () => console.log(`🚀 GHC Brain on port ${PORT}`));
+}
+
+module.exports = app;
